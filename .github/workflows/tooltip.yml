@@ -14,19 +14,35 @@ permissions:
 
 jobs:
   tooltip:
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
+      MACOSX_DEPLOYMENT_TARGET: "13.0"
+      CARGO_PROFILE_DEV_DEBUG: "0"
       CARGO_PROFILE_TEST_DEBUG: "0"
       CARGO_INCREMENTAL: "0"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check native macOS target
+        if: runner.os == 'macOS'
+        run: |
+          sw_vers
+          rustc -vV
+          rustc -vV | grep -F 'host: aarch64-apple-darwin'
       - name: Install GPUI dependencies
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libfontconfig1-dev libfreetype6-dev libwayland-dev libx11-xcb-dev libvulkan-dev libssl-dev
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           cache-on-failure: true
+      - name: Clippy for macOS desktop
+        if: runner.os == 'macOS'
+        run: cargo clippy --locked -p quiet_md --bin quiet_md --tests -- -D warnings
       - name: Test focus and pointer tooltips
         run: cargo test --locked -p quiet_md --bin quiet_md -- tooltip_ours board::chrome::color_picker
