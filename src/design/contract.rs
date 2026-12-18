@@ -629,6 +629,7 @@ macro_rules! tooltip_contract {
     ($imp:ident, $driver:ty) => {
         mod $imp {
             use super::TestAppContext;
+            #[gpui::test] fn shows_on_focused_swatch(cx: &mut TestAppContext) { super::tooltip_on_focused_swatch(cx) }
             #[gpui::test] fn hides_after_a_press(cx: &mut TestAppContext) { super::tooltip_hides_after_a_press::<$driver>(cx) }
         }
     };
@@ -673,6 +674,28 @@ impl TooltipDriver for OurTooltip {
         self.cx.run_until_parked();
         crate::ui::TIP_DRAWN.get()
     }
+}
+
+// A picker moves focus to the selected swatch while the pointer stays on the trigger.
+fn tooltip_on_focused_swatch(cx: &mut TestAppContext) {
+    use crate::design::{focus, tooltip::{TipExt, TIP_DRAWN}};
+    struct Swatch(gpui::FocusHandle);
+    impl Render for Swatch {
+        fn render(&mut self, window: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            let swatch = div().id("swatch").size(px(28.));
+            div().size_full().p(px(40.)).child(focus::control_with(swatch, self.0.clone(), 4., false, false, window).tip("Red", None))
+        }
+    }
+    let (swatch, vcx) = cx.add_window_view(|_, cx| Swatch(cx.focus_handle()));
+    vcx.simulate_mouse_move(point(px(5.), px(5.)), None, Modifiers::default());
+    TIP_DRAWN.set(false);
+    vcx.update(|window, cx| {
+        window.focus(&swatch.read(cx).0.clone(), cx);
+        focus::show(window);
+        window.refresh();
+    });
+    vcx.run_until_parked();
+    assert!(TIP_DRAWN.get(), "the swatch shows its tooltip without a hover");
 }
 
 tooltip_contract!(tooltip_ours, super::OurTooltip);

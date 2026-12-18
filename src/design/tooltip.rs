@@ -267,7 +267,10 @@ pub(crate) fn tip_with(el: Stateful<Div>, side: TipSide, label: impl Fn(&mut Win
             {
                 let tip = window.use_keyed_state("focus-tip", cx, |_, _| Tooltip { label: text.clone(), anchor: Some(b), origin: Point::default(), side });
                 tip.update(cx, |t, _| { t.label = text; t.anchor = Some(b); });
-                window.defer_draw(tip.into_any_element(), Point::default(), 30, None);
+                // This overlay is created during prepaint, after the trigger's layout pass.
+                let mut tip = tip.into_any_element();
+                tip.layout_as_root(AvailableSpace::min_size(), window, cx);
+                window.defer_draw(tip, Point::default(), 30, None);
             }
         }, |_, _, _, _| {}).absolute().inset_0())
             .capture_any_mouse_down(move |_, _, _| TIP_PRESSED.set(press.get()))
